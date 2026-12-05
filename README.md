@@ -1,6 +1,8 @@
 # ClickHouse BYOC Azure Onboarding Terraform Module
 
-This repository contains Terraform module to bootstrap a BYOC Azure tenant & subscription for ClickHouse Cloud.
+[![Lint](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/actions/workflows/lint.yaml/badge.svg)](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/actions/workflows/lint.yaml)
+
+This repository contains a Terraform module to bootstrap a BYOC Azure tenant & subscription for ClickHouse Cloud. For bring-your-own-IAM onboarding, the [`per-infra-iam`](modules/per-infra-iam) submodule creates the IAM resources of each infra.
 
 In accordance with Azure guidance for cross-tenant authentication, the module provisions the multitenant application as an Enterprise Application (service principal) in the target tenant and assigns it the required permissions scoped to the target subscription. This allows the ClickHouse provisioner to create Azure resources in the target subscription.
 
@@ -41,7 +43,8 @@ provider "azurerm" {
 }
 
 module "clickhouse_onboarding" {
-  source = "github.com/ClickHouse/terraform-byoc-onboarding.git//modules/azure?ref=<version>"
+  source  = "ClickHouse/byoc-onboarding/azurerm"
+  version = "<version>"
 }
 
 output "tenant_id" {
@@ -57,9 +60,14 @@ output "service_principal_client_id" {
 }
 ```
 
-Replace `<version>` with the latest tag from the module's
-[releases page](https://github.com/ClickHouse/terraform-byoc-onboarding/releases)
+Replace `<version>` with the latest version from the
+[Terraform Registry](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm)
+or the [releases page](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases)
 — always use the latest release.
+
+To source the module from GitHub instead of the registry, use
+`source = "github.com/ClickHouse/terraform-azurerm-byoc-onboarding?ref=<version>"`
+and drop the `version` argument.
 
 ## Inputs
 
@@ -72,11 +80,12 @@ Replace `<version>` with the latest tag from the module's
 
 ## Bring your own virtual network (BYO-VNet)
 
-If you pre-create and manage the virtual network yourself, set `include_vpc_write_permissions = false`. ClickHouse then does **not** get permissions to create, delete, or modify the network topology (the virtual network, its subnets, and the NAT egress path — public IPs and NAT gateways), but keeps read access to it and `Microsoft.Network/virtualNetworks/subnets/join/action` so AKS can join your subnets. ClickHouse still creates and manages the resources it owns inside your network — the AKS cluster, and the Private Link Service that fronts it — so PrivateLink and load balancers keep working. (Under BYO-IAM, this read-and-join access is the `ClickHouse BYOC Network User` role, assigned by [`azure-per-infra-iam`](../azure-per-infra-iam/) on your virtual network's resource group — see [Bring your own IAM](#bring-your-own-iam-byo-iam).)
+If you pre-create and manage the virtual network yourself, set `include_vpc_write_permissions = false`. ClickHouse then does **not** get permissions to create, delete, or modify the network topology (the virtual network, its subnets, and the NAT egress path — public IPs and NAT gateways), but keeps read access to it and `Microsoft.Network/virtualNetworks/subnets/join/action` so AKS can join your subnets. ClickHouse still creates and manages the resources it owns inside your network — the AKS cluster, and the Private Link Service that fronts it — so PrivateLink and load balancers keep working. (Under BYO-IAM, this read-and-join access is the `ClickHouse BYOC Network User` role, assigned by [`per-infra-iam`](modules/per-infra-iam) on your virtual network's resource group — see [Bring your own IAM](#bring-your-own-iam-byo-iam).)
 
 ```hcl
 module "clickhouse_onboarding" {
-  source                        = "github.com/ClickHouse/terraform-byoc-onboarding.git//modules/azure?ref=<version>"
+  source                        = "ClickHouse/byoc-onboarding/azurerm"
+  version                       = "<version>"
   include_vpc_write_permissions = false
 }
 ```
@@ -114,7 +123,7 @@ When you create the BYOC infra, give ClickHouse the virtual network resource ID 
 With the default `include_iam_write_permissions = true`, ClickHouse creates the managed identities, custom role definitions and role assignments of each BYOC infra. To keep these in your control, do these steps:
 
 1. Set `include_iam_write_permissions = false` on this module.
-2. Apply the [`azure-per-infra-iam`](../azure-per-infra-iam/) module for each infra, before ClickHouse creates the infra. Set its `onboarding` input to the `byo_iam` output of this module.
+2. Apply the [`per-infra-iam`](modules/per-infra-iam) module for each infra, before ClickHouse creates the infra. Set its `onboarding` input to the `byo_iam` output of this module.
 3. Send the `data_plane_management_identity_client_id` output of that module to ClickHouse.
 
 With `include_iam_write_permissions = false`, the provisioner role does not get these actions:
@@ -122,17 +131,17 @@ With `include_iam_write_permissions = false`, the provisioner role does not get 
 - `Microsoft.ManagedIdentity/userAssignedIdentities/write` and `/delete`
 - `Microsoft.Authorization/roleDefinitions/write` and `/delete`
 - `Microsoft.Authorization/roleAssignments/write` and `/delete`
-- `Microsoft.Resources/subscriptions/resourceGroups/write` and `/delete`. You create the resource groups of each infra with `azure-per-infra-iam`.
+- `Microsoft.Resources/subscriptions/resourceGroups/write` and `/delete`. You create the resource groups of each infra with `per-infra-iam`.
 
 ### Resource group scope
 
-With BYO-IAM, the provisioner role that this module assigns on the subscription keeps only the subscription-level actions. All other provisioner actions are in the ClickHouse BYOC Resource Group Provisioner role. The `azure-per-infra-iam` module assigns that role on the 2 resource groups of each infra. So ClickHouse cannot change resources in other resource groups of the subscription.
+With BYO-IAM, the provisioner role that this module assigns on the subscription keeps only the subscription-level actions. All other provisioner actions are in the ClickHouse BYOC Resource Group Provisioner role. The `per-infra-iam` module assigns that role on the 2 resource groups of each infra. So ClickHouse cannot change resources in other resource groups of the subscription.
 
 | Role | Assigned by | Scope |
 |------|-------------|-------|
-| ClickHouse BYOC Resource Group Provisioner | `azure-per-infra-iam` | `clickhouse-cloud-<spoken_name>-default` and `clickhouse-cloud-<spoken_name>-storage` |
-| ClickHouse BYOC Role Assignment Delegate | `azure-per-infra-iam` | `clickhouse-cloud-<spoken_name>-default` |
-| ClickHouse BYOC Network User (BYO-VPC only) | `azure-per-infra-iam` | The resource group of your virtual network (`vnet_resource_group_name`) |
+| ClickHouse BYOC Resource Group Provisioner | `per-infra-iam` | `clickhouse-cloud-<spoken_name>-default` and `clickhouse-cloud-<spoken_name>-storage` |
+| ClickHouse BYOC Role Assignment Delegate | `per-infra-iam` | `clickhouse-cloud-<spoken_name>-default` |
+| ClickHouse BYOC Network User (BYO-VPC only) | `per-infra-iam` | The resource group of your virtual network (`vnet_resource_group_name`) |
 | ClickHouse BYOC Provisioner (subscription-level actions only) | This module | The subscription |
 
 With BYO-IAM, the ClickHouse BYOC Provisioner role has only the actions that Azure does not allow at resource group scope:
@@ -144,7 +153,7 @@ With BYO-IAM, the ClickHouse BYOC Provisioner role has only the actions that Azu
 The ClickHouse BYOC Network User role exists only with `include_vpc_write_permissions = false`. It has read access to the virtual network, subnets, public IPs and NAT gateways, and `Microsoft.Network/virtualNetworks/subnets/join/action`.
 
 > [!IMPORTANT]
-> Before you destroy the `azure-per-infra-iam` module of an infra, make sure that ClickHouse deleted the infra. If you remove the role assignments first, ClickHouse cannot delete the infra resources.
+> Before you destroy the `per-infra-iam` module of an infra, make sure that ClickHouse deleted the infra. If you remove the role assignments first, ClickHouse cannot delete the infra resources.
 
 ClickHouse keeps these actions in both modes:
 
@@ -152,7 +161,7 @@ ClickHouse keeps these actions in both modes:
 - `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`.
 - Read, write and delete of federated identity credentials. Each credential binds 1 of your identities to a Kubernetes service account. The issuer of most credentials is the AKS cluster that ClickHouse creates, so you cannot create them in advance. ClickHouse also adds 1 credential for each ClickHouse instance.
 
-Some role assignments have a scope or a principal that ClickHouse creates during provisioning. For these, the module adds the `ClickHouse BYOC Role Assignment Delegate` role. The `azure-per-infra-iam` module assigns it on the default resource group of each infra, with an [ABAC condition](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview). The condition lets ClickHouse create and delete a role assignment only if the role and the principal match 1 of these rows:
+Some role assignments have a scope or a principal that ClickHouse creates during provisioning. For these, the module adds the `ClickHouse BYOC Role Assignment Delegate` role. The `per-infra-iam` module assigns it on the default resource group of each infra, with an [ABAC condition](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview). The condition lets ClickHouse create and delete a role assignment only if the role and the principal match 1 of these rows:
 
 | Role | Allowed principal | Scope that ClickHouse uses |
 |------|-------------------|----------------------------|
@@ -173,7 +182,7 @@ The Microsoft Graph permission `Application.ReadWrite.OwnedBy` stays in both mod
 | tenant_id | The Azure AD tenant ID |
 | subscription_id | The Azure subscription ID |
 | service_principal_client_id | The application (client) ID of the service principal |
-| byo_iam | BYO-IAM only. The service principal object ID, the role definition IDs and the ABAC condition. Set the `onboarding` input of each `azure-per-infra-iam` module to this value. `null` when `include_iam_write_permissions = true` |
+| byo_iam | BYO-IAM only. The service principal object ID, the role definition IDs and the ABAC condition. Set the `onboarding` input of each `per-infra-iam` module to this value. `null` when `include_iam_write_permissions = true` |
 
 ## Resources
 
@@ -183,14 +192,28 @@ The Microsoft Graph permission `Application.ReadWrite.OwnedBy` stays in both mod
 | azurerm_role_definition.clickhouse_byoc_provisioner | Custom role for ClickHouse to provision Azure BYOC infrastructure resources |
 | azurerm_role_assignment.this | Assigns 'ClickHouse BYOC Provisioner' role to the service principal on the subscription. With BYO-IAM the role has only the subscription-level actions |
 | azuread_app_role_assignment.graph_permissions["Application.ReadWrite.OwnedBy"] | Grants Application.ReadWrite.OwnedBy Microsoft Graph permission |
-| azurerm_role_definition.clickhouse_byoc_role_assignment_delegate | BYO-IAM only. Custom role with the role assignment actions. Assigned by `azure-per-infra-iam` |
-| azurerm_role_definition.clickhouse_byoc_resource_group_provisioner | BYO-IAM only. Custom role with the provisioner actions that work at resource group scope. Assigned by `azure-per-infra-iam` on the infra resource groups |
-| azurerm_role_definition.clickhouse_byoc_network_user | BYO-IAM with `include_vpc_write_permissions = false` only. Custom role with read and join access to your virtual network. Assigned by `azure-per-infra-iam` |
+| azurerm_role_definition.clickhouse_byoc_role_assignment_delegate | BYO-IAM only. Custom role with the role assignment actions. Assigned by `per-infra-iam` |
+| azurerm_role_definition.clickhouse_byoc_resource_group_provisioner | BYO-IAM only. Custom role with the provisioner actions that work at resource group scope. Assigned by `per-infra-iam` on the infra resource groups |
+| azurerm_role_definition.clickhouse_byoc_network_user | BYO-IAM with `include_vpc_write_permissions = false` only. Custom role with read and join access to your virtual network. Assigned by `per-infra-iam` |
 
 ## Requirements
 
 | Name | Version |
 |------|---------|
 | terraform | >=1.3 |
-| azuread provider | >=2.0 |
+| azuread provider | >=2.44 |
 | azurerm provider | >=3.0 |
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for the changes in each release.
+
+## Development
+
+CI runs `terraform fmt`, `terraform validate` and [TFLint](https://github.com/terraform-linters/tflint) on every pull request. To run the same checks locally:
+
+```sh
+terraform fmt -check -recursive
+tflint --init
+tflint --recursive --config "$PWD/.tflint.hcl"
+```

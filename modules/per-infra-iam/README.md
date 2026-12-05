@@ -2,7 +2,7 @@
 
 This Terraform module creates the IAM resources of 1 ClickHouse BYOC infra in your Azure subscription. Use it for bring-your-own-IAM (BYO-IAM) onboarding. It creates the managed identities, the custom role definitions and the role assignments that ClickHouse otherwise creates when it provisions the infra.
 
-Use this module together with the [`azure`](../azure/) onboarding module, applied with `include_iam_write_permissions = false`. See [Bring your own IAM](../azure/README.md#bring-your-own-iam-byo-iam) for the permissions that ClickHouse keeps.
+Use this module together with the [root onboarding module](../../), applied with `include_iam_write_permissions = false`. See [Bring your own IAM](../../README.md#bring-your-own-iam-byo-iam) for the permissions that ClickHouse keeps.
 
 > [!IMPORTANT]
 > Apply this module **before** ClickHouse creates the infra. ClickHouse finds the resources by name. Do not rename them.
@@ -22,13 +22,15 @@ provider "azurerm" {
 }
 
 module "clickhouse_onboarding" {
-  source = "github.com/ClickHouse/terraform-byoc-onboarding.git//modules/azure?ref=<version>"
+  source  = "ClickHouse/byoc-onboarding/azurerm"
+  version = "<version>"
 
   include_iam_write_permissions = false
 }
 
 module "clickhouse_per_infra_iam" {
-  source = "github.com/ClickHouse/terraform-byoc-onboarding.git//modules/azure-per-infra-iam?ref=<version>"
+  source  = "ClickHouse/byoc-onboarding/azurerm//modules/per-infra-iam"
+  version = "<version>"
 
   # Required — provided by ClickHouse
   spoken_name = "<spoken-name-provided-by-clickhouse>"
@@ -45,9 +47,15 @@ output "data_plane_management_identity_client_id" {
 }
 ```
 
-Replace `<version>` with the latest tag from the module's
-[releases page](https://github.com/ClickHouse/terraform-byoc-onboarding/releases)
-— always use the latest release.
+Replace `<version>` with the latest version from the
+[Terraform Registry](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm)
+or the [releases page](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases)
+— always use the latest release, and the same version for both modules.
+
+To source the modules from GitHub instead of the registry, use
+`source = "github.com/ClickHouse/terraform-azurerm-byoc-onboarding?ref=<version>"` and
+`source = "github.com/ClickHouse/terraform-azurerm-byoc-onboarding//modules/per-infra-iam?ref=<version>"`,
+and drop the `version` arguments.
 
 Send the `data_plane_management_identity_client_id` output to ClickHouse.
 
@@ -75,7 +83,7 @@ The module also gives the ClickHouse service principal access to this infra only
 | ClickHouse BYOC Role Assignment Delegate, with the ABAC condition | `clickhouse-cloud-<spoken_name>-default` |
 | ClickHouse BYOC Network User (only if `vnet_resource_group_name` is set) | `vnet_resource_group_name` |
 
-See [Resource group scope](../azure/README.md#resource-group-scope) for the subscription-level actions that the onboarding module keeps.
+See [Resource group scope](../../README.md#resource-group-scope) for the subscription-level actions that the onboarding module keeps.
 
 The module does not create these resources, because they depend on resources that ClickHouse creates during provisioning:
 
@@ -90,7 +98,7 @@ The module does not create these resources, because they depend on resources tha
 |------|-------------|------|---------|:--------:|
 | spoken_name | The spoken name of the BYOC infra, provided by ClickHouse | string | n/a | yes |
 | region | The Azure region (location) of the BYOC infra, for example `eastus2` | string | n/a | yes |
-| onboarding | The `byo_iam` output of the `azure` onboarding module | object | n/a | yes |
+| onboarding | The `byo_iam` output of the root onboarding module | object | n/a | yes |
 | vnet_resource_group_name | BYO-VPC only. The resource group of your virtual network. Requires `include_vpc_write_permissions = false` on the onboarding module | string | `null` | no |
 | include_tde | Whether to create the BYOC+TDE delegate identity. Set to `true` before you enable TDE for the infra, together with `include_tde_permissions` on the onboarding module | bool | `false` | no |
 | tags | Tags to add to every resource that this module creates | map(string) | `{}` | no |

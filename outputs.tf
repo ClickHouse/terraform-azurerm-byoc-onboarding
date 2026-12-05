@@ -14,7 +14,7 @@ output "service_principal_client_id" {
 }
 
 output "byo_iam" {
-  description = "BYO-IAM only (`include_iam_write_permissions = false`): pass this to the `onboarding` input of the `azure-per-infra-iam` module of each infra, which assigns these roles on the infra resource groups. `null` otherwise."
+  description = "BYO-IAM only (`include_iam_write_permissions = false`): pass this to the `onboarding` input of the `per-infra-iam` submodule of each infra, which assigns these roles on the infra resource groups. `null` otherwise."
   value = local.byo_iam ? {
     service_principal_object_id                   = azuread_service_principal.this.object_id
     resource_group_provisioner_role_definition_id = azurerm_role_definition.clickhouse_byoc_resource_group_provisioner[0].role_definition_resource_id
