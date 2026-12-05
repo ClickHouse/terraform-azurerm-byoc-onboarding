@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-05
+
+First release from this repository. The resources are unchanged from v2.5.1 of
+terraform-byoc-onboarding: the source address changes, the root module now declares
+its provider requirements, and variable and output descriptions name the
+`per-infra-iam` submodule.
+
 ### Added
 
 - CI checks for `terraform fmt`, `terraform validate` and TFLint, and validation of
@@ -28,4 +35,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Versions up to v2.5.1 were released from
 [terraform-byoc-onboarding](https://github.com/ClickHouse/terraform-byoc-onboarding/releases).
 
-[Unreleased]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/commits/main
+[Unreleased]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases/tag/v3.0.0
