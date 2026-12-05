@@ -22,7 +22,7 @@ variable "onboarding" {
     network_user_role_definition_id               = optional(string)
   })
   nullable    = false
-  description = "(Required) The `byo_iam` output of the `azure` onboarding module, applied with `include_iam_write_permissions = false`. This module assigns the ClickHouse provisioner and role assignment delegate roles on the resource groups of this infra only."
+  description = "(Required) The `byo_iam` output of the root onboarding module, applied with `include_iam_write_permissions = false`. This module assigns the ClickHouse provisioner and role assignment delegate roles on the resource groups of this infra only."
 }
 
 variable "vnet_resource_group_name" {
