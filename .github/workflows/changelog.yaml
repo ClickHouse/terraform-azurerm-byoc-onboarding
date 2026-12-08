@@ -1,0 +1,68 @@
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog:
+    # Required by the require-checks ruleset under this name, so the job always
+    # runs and decides in its steps instead of being skipped by a job-level `if`.
+    name: Changelog updated
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check for exemptions
+        id: exempt
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          SKIP_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'skip-changelog') }}
+        run: |
+          if [[ $HEAD_REF == release/v* ]]; then
+            echo "::notice::Release pull request; it moves [Unreleased] under a version heading."
+            echo "exempt=true" >> "$GITHUB_OUTPUT"
+          elif [[ $SKIP_LABEL == true ]]; then
+            echo "::notice::Changelog check skipped by the 'skip-changelog' label."
+            echo "exempt=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.exempt.outputs.exempt != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require a new entry under [Unreleased]
+        if: steps.exempt.outputs.exempt != 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # Non-blank lines between "## [Unreleased]" and the next "## " heading.
+          unreleased() {
+            awk '/^## \[Unreleased\]/ { s = 1; next } s && /^## / { exit } s && NF' <<<"$1"
+          }
+
+          head_changelog=$(git show "$HEAD_SHA:CHANGELOG.md" 2>/dev/null || true)
+          if ! grep -q '^## \[Unreleased\]' <<<"$head_changelog"; then
+            echo "::error file=CHANGELOG.md::CHANGELOG.md must keep a '## [Unreleased]' section."
+            exit 1
+          fi
+
+          fork_point=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          before=$(unreleased "$(git show "$fork_point:CHANGELOG.md" 2>/dev/null || true)")
+          after=$(unreleased "$head_changelog")
+
+          # Edits to older versions' notes do not count: only lines that are new
+          # in [Unreleased] do.
+          added=$(grep -vxF -f <(printf '%s\n' "$before") <<<"$after" || true)
+
+          if [[ -z $added ]]; then
+            echo "::error file=CHANGELOG.md::Add an entry under '## [Unreleased]' in CHANGELOG.md describing this change. If it does not affect module users (CI, tests, repository docs), apply the 'skip-changelog' label instead."
+            exit 1
+          fi
+
+          echo "New [Unreleased] lines:"
+          printf '%s\n' "$added"
