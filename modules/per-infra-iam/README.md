@@ -1,18 +1,22 @@
 # ClickHouse BYOC Azure Onboarding — Per-Infra IAM
 
-This Terraform module creates the IAM resources of 1 ClickHouse BYOC infra in your Azure subscription. Use it for bring-your-own-IAM (BYO-IAM) onboarding. It creates the managed identities, the custom role definitions and the role assignments that ClickHouse otherwise creates when it provisions the infra.
+This Terraform module creates the IAM resources of one ClickHouse BYOC infrastructure (infra) in your Azure subscription. Use it for bring-your-own-IAM (BYO-IAM) onboarding. It creates the managed identities, the custom role definitions and the role assignments that ClickHouse otherwise creates when it provisions the infra.
 
-Use this module together with the [root onboarding module](../../), applied with `include_iam_write_permissions = false`. See [Bring your own IAM](../../README.md#bring-your-own-iam-byo-iam) for the permissions that ClickHouse keeps.
+Use this module together with the [root onboarding module](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm/latest), applied with `include_iam_write_permissions = false`. See [Bring your own IAM](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding#bring-your-own-iam-byo-iam) in the root module README for the permissions that ClickHouse keeps.
 
-> [!IMPORTANT]
-> Apply this module **before** ClickHouse creates the infra. ClickHouse finds the resources by name. Do not rename them.
+> **Important:** Apply this module **before** ClickHouse creates the infra. ClickHouse finds the resources by name. Do not rename them.
 
-> [!IMPORTANT]
-> ClickHouse can add identities and permissions to this module in a new release. Always use the **latest release**. Apply the module again when ClickHouse tells you about an update. If you do not, provisioning and upgrades of the infra can fail.
+> **Important:** ClickHouse can add identities and permissions to this module in a new release. Always use the **latest release**. Apply the module again when ClickHouse tells you about an update. If you do not, provisioning and upgrades of the infra can fail.
 
 ## Usage
 
 ```hcl
+# Declare var.tenant_id and var.subscription_id as in the root module example.
+
+provider "azuread" {
+  tenant_id = var.tenant_id
+}
+
 provider "azurerm" {
   resource_provider_registrations = "none"
 
@@ -47,21 +51,16 @@ output "data_plane_management_identity_client_id" {
 }
 ```
 
-Replace `<version>` with the latest version from the
-[Terraform Registry](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm)
-or the [releases page](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases)
-— always use the latest release, and the same version for both modules.
-
-To source the modules from GitHub instead of the registry, use
-`source = "github.com/ClickHouse/terraform-azurerm-byoc-onboarding?ref=<version>"` and
-`source = "github.com/ClickHouse/terraform-azurerm-byoc-onboarding//modules/per-infra-iam?ref=<version>"`,
-and drop the `version` arguments.
+Replace `<version>` with the latest release, shown on the
+[Terraform Registry](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm/latest)
+and the [GitHub releases page](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases).
+Use the same version for both modules.
 
 Send the `data_plane_management_identity_client_id` output to ClickHouse.
 
 ## What the module creates
 
-The module creates the 2 resource groups of the infra, because the identities and the role assignment scopes are in them. ClickHouse creates all other infra resources in these resource groups.
+The module creates the two resource groups of the infra, because the identities and the role assignment scopes are in them. ClickHouse creates all other infra resources in these resource groups.
 
 | Identity | Role | Scope |
 |----------|------|-------|
@@ -83,7 +82,7 @@ The module also gives the ClickHouse service principal access to this infra only
 | ClickHouse BYOC Role Assignment Delegate, with the ABAC condition | `clickhouse-cloud-<spoken_name>-default` |
 | ClickHouse BYOC Network User (only if `vnet_resource_group_name` is set) | `vnet_resource_group_name` |
 
-See [Resource group scope](../../README.md#resource-group-scope) for the subscription-level actions that the onboarding module keeps.
+See [Resource group scope](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding#resource-group-scope) in the root module README for the subscription-level actions that the onboarding module keeps.
 
 The module does not create these resources, because they depend on resources that ClickHouse creates during provisioning:
 
@@ -100,7 +99,7 @@ The module does not create these resources, because they depend on resources tha
 | region | The Azure region (location) of the BYOC infra, for example `eastus2` | string | n/a | yes |
 | onboarding | The `byo_iam` output of the root onboarding module | object | n/a | yes |
 | vnet_resource_group_name | BYO-VPC only. The resource group of your virtual network. Requires `include_vpc_write_permissions = false` on the onboarding module | string | `null` | no |
-| include_tde | Whether to create the BYOC+TDE delegate identity. Set to `true` before you enable TDE for the infra, together with `include_tde_permissions` on the onboarding module | bool | `false` | no |
+| include_tde | Whether to create the delegate identity for Transparent Data Encryption (TDE). Set to `true` before you enable TDE for the infra, together with `include_tde_permissions` on the onboarding module | bool | `false` | no |
 | tags | Tags to add to every resource that this module creates | map(string) | `{}` | no |
 
 ## Outputs
@@ -118,5 +117,5 @@ The module does not create these resources, because they depend on resources tha
 
 | Name | Version |
 |------|---------|
-| terraform | >=1.3 |
-| azurerm provider | >=3.0 |
+| Terraform | `>= 1.3` |
+| AzureRM provider (`hashicorp/azurerm`) | `>= 3.0` |

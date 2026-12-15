@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Broken links in the READMEs on the Terraform Registry (the changelog and the
+  `per-infra-iam` submodule).
+
 ## [3.0.0] - 2026-12-05
 
 First release from this repository. The resources are unchanged from v2.5.1 of
