@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Microsoft.Storage/storageAccounts/queueServices/read` in the
+  `ClickHouse BYOC Provisioner` role.
+
+### Removed
+
+- `Microsoft.Storage/storageAccounts/listkeys/action` from the
+  `ClickHouse BYOC Provisioner` role. ClickHouse can no longer
+  read the access keys of the storage accounts.
+
 ## [3.0.1] - 2026-12-15
 
 ### Fixed
