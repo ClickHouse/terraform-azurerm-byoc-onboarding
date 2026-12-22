@@ -20,5 +20,7 @@ output "byo_iam" {
     resource_group_provisioner_role_definition_id = azurerm_role_definition.clickhouse_byoc_resource_group_provisioner[0].role_definition_resource_id
     role_assignment_delegate_role_definition_id   = azurerm_role_definition.clickhouse_byoc_role_assignment_delegate[0].role_definition_resource_id
     network_user_role_definition_id               = one(azurerm_role_definition.clickhouse_byoc_network_user[*].role_definition_resource_id)
+    storage_data_role_definition_id               = azurerm_role_definition.clickhouse_byoc_storage_data.role_definition_resource_id
+    private_link_approver_role_definition_id      = azurerm_role_definition.clickhouse_byoc_private_link_approver.role_definition_resource_id
   } : null
 }

@@ -19,20 +19,6 @@ locals {
   default_resource_group_name = "clickhouse-cloud-${var.spoken_name}-default"
   storage_resource_group_name = "clickhouse-cloud-${var.spoken_name}-storage"
 
-  # Data access the ClickHouse pods and the monitoring stack (Thanos, Prometheus) need on the
-  # infra's storage accounts. Same permissions as the composition's custom roles.
-  storage_container_actions = [
-    "Microsoft.Storage/storageAccounts/blobServices/containers/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/write",
-  ]
-  storage_blob_data_actions = [
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/delete",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/read",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/write",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/move/action",
-    "Microsoft.Storage/storageAccounts/blobServices/containers/blobs/add/action",
-  ]
-
   tags = merge(var.tags, { clickhouse-byoc = "true" })
 
   # The built-in roles that ClickHouse may still assign. Each covers an assignment that the
@@ -225,26 +211,11 @@ resource "azurerm_role_assignment" "data_plane_mgmt_identity" {
   principal_type       = "ServicePrincipal"
 }
 
-resource "azurerm_role_definition" "data_plane_mgmt_pls_reader" {
-  name        = "${var.spoken_name}-data-plane-mgmt-pls-reader"
-  scope       = azurerm_resource_group.default.id
-  description = "Access to Private Link Service properties and private endpoint connection approval used by data-plane-mgmt"
-
-  permissions {
-    actions = [
-      "Microsoft.Network/privateLinkServices/read",
-      "Microsoft.Network/privateLinkServices/privateEndpointConnections/read",
-      "Microsoft.Network/privateLinkServices/privateEndpointConnections/write",
-    ]
-    not_actions = []
-  }
-
-  assignable_scopes = [azurerm_resource_group.default.id]
-}
-
+# ClickHouse BYOC Private Link Approver, created by the onboarding module: read the infra's Private
+# Link Services and approve their private endpoint connections.
 resource "azurerm_role_assignment" "data_plane_mgmt_pls_reader" {
   scope              = azurerm_resource_group.default.id
-  role_definition_id = azurerm_role_definition.data_plane_mgmt_pls_reader.role_definition_resource_id
+  role_definition_id = var.onboarding.private_link_approver_role_definition_id
   principal_id       = azurerm_user_assigned_identity.data_plane_mgmt.principal_id
   principal_type     = "ServicePrincipal"
 }
@@ -260,24 +231,11 @@ resource "azurerm_user_assigned_identity" "clickhouse" {
   tags                = local.tags
 }
 
-resource "azurerm_role_definition" "clickhouse" {
-  name        = "${var.spoken_name}-clickhouse-byoc"
-  scope       = azurerm_resource_group.storage.id
-  description = "This is a role for ClickHouse pods to access storage accounts"
-
-  permissions {
-    actions          = local.storage_container_actions
-    data_actions     = local.storage_blob_data_actions
-    not_actions      = []
-    not_data_actions = []
-  }
-
-  assignable_scopes = [azurerm_resource_group.storage.id]
-}
-
+# ClickHouse BYOC Storage Data, created by the onboarding module: blob read and write on the
+# infra's storage accounts.
 resource "azurerm_role_assignment" "clickhouse" {
   scope              = azurerm_resource_group.storage.id
-  role_definition_id = azurerm_role_definition.clickhouse.role_definition_resource_id
+  role_definition_id = var.onboarding.storage_data_role_definition_id
   principal_id       = azurerm_user_assigned_identity.clickhouse.principal_id
   principal_type     = "ServicePrincipal"
 }
@@ -293,24 +251,11 @@ resource "azurerm_user_assigned_identity" "monitoring" {
   tags                = local.tags
 }
 
-resource "azurerm_role_definition" "monitoring" {
-  name        = "${var.spoken_name}-monitoring"
-  scope       = azurerm_resource_group.storage.id
-  description = "This is a role for Monitoring storage access"
-
-  permissions {
-    actions          = local.storage_container_actions
-    data_actions     = local.storage_blob_data_actions
-    not_actions      = []
-    not_data_actions = []
-  }
-
-  assignable_scopes = [azurerm_resource_group.storage.id]
-}
-
+# ClickHouse BYOC Storage Data, created by the onboarding module: blob read and write on the
+# infra's storage accounts.
 resource "azurerm_role_assignment" "monitoring" {
   scope              = azurerm_resource_group.storage.id
-  role_definition_id = azurerm_role_definition.monitoring.role_definition_resource_id
+  role_definition_id = var.onboarding.storage_data_role_definition_id
   principal_id       = azurerm_user_assigned_identity.monitoring.principal_id
   principal_type     = "ServicePrincipal"
 }

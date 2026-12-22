@@ -68,21 +68,21 @@ locals {
   ]
 
   # ClickHouse-managed IAM actions: ClickHouse creates and deletes the per-infra user-assigned
-  # managed identities, custom role definitions and role assignments. Not needed when the customer
-  # brings their own IAM (BYO-IAM) through the azure-per-infra-iam module. Mirrors the AWS
-  # IncludeIAMWritePermissions / ClickHouse-IAM-Extended-Policy split.
-  # The read actions, userAssignedIdentities/assign/action (the Azure equivalent of iam:PassRole)
-  # and the federated identity credential actions stay in the always-granted set: a BYO-IAM
-  # deployment still observes the customer identities, and ClickHouse still federates them to the
-  # workloads of the AKS cluster it creates (the cluster OIDC issuer is unknown before that, like
-  # the EKS pod identity associations ClickHouse keeps managing under AWS BYO-IAM).
+  # managed identities. Not needed when the customer brings their own IAM (BYO-IAM) through the
+  # per-infra-iam module. Mirrors the AWS IncludeIAMWritePermissions /
+  # ClickHouse-IAM-Extended-Policy split.
+  # No roleDefinitions/write: ClickHouse assigns the custom roles in onboarding_roles.tf instead of
+  # creating its own. roleDefinitions/delete stays so that ClickHouse can tear down infras created
+  # before this module version, which own per-infra role definitions. Role assignments are made
+  # through clickhouse_byoc_role_assignments, whose assignment carries an ABAC condition.
+  # The read actions and the federated identity credential actions stay in the always-granted set:
+  # a BYO-IAM deployment still observes the customer identities, and ClickHouse still federates
+  # them to the workloads of the AKS cluster it creates (the cluster OIDC issuer is unknown before
+  # that, like the EKS pod identity associations ClickHouse keeps managing under AWS BYO-IAM).
   iam_write_actions = [
     "Microsoft.ManagedIdentity/userAssignedIdentities/write",
     "Microsoft.ManagedIdentity/userAssignedIdentities/delete",
-    "Microsoft.Authorization/roleDefinitions/write",
     "Microsoft.Authorization/roleDefinitions/delete",
-    "Microsoft.Authorization/roleAssignments/write",
-    "Microsoft.Authorization/roleAssignments/delete",
   ]
 
   # Private API server actions: ClickHouse fronts the private AKS API server's internal load
@@ -149,16 +149,17 @@ locals {
     "Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action",
     "Microsoft.ContainerService/managedClusters/listClusterUserCredential/action",
 
-    # Managed Identities & Federated Credentials (read, assign and federation in both IAM modes;
-    # identity write/delete in iam_write_actions)
+    # Managed Identities & Federated Credentials (read and federation in both IAM modes; identity
+    # write/delete in iam_write_actions). No assign/action: ClickHouse attaches no user-assigned
+    # identity to the resources it creates, so it cannot attach any of yours.
     "Microsoft.ManagedIdentity/userAssignedIdentities/read",
-    "Microsoft.ManagedIdentity/userAssignedIdentities/assign/action",
     "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/read",
     "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/write",
     "Microsoft.ManagedIdentity/userAssignedIdentities/federatedIdentityCredentials/delete",
 
-    # Role Definitions & Assignments (read in both IAM modes; write/delete in iam_write_actions,
-    # or the constrained clickhouse_byoc_role_assignment_delegate role under BYO-IAM)
+    # Role Definitions & Assignments (read in both IAM modes; assignment write/delete through the
+    # ABAC-conditioned clickhouse_byoc_role_assignments role, or the constrained
+    # clickhouse_byoc_role_assignment_delegate role under BYO-IAM)
     "Microsoft.Authorization/roleDefinitions/read",
     "Microsoft.Authorization/roleAssignments/read",
   ]
