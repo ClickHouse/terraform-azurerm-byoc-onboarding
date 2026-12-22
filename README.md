@@ -70,7 +70,7 @@ and the [GitHub releases page](https://github.com/ClickHouse/terraform-azurerm-b
 |------|-------------|------|---------|:--------:|
 | environment | (Optional) Environment. Default is `production`. The other values are reserved for internal use | string | `production` | no |
 | include_vpc_write_permissions | (Optional) Whether to let ClickHouse create and delete the virtual network, its subnets and the NAT egress path (public IPs and NAT gateways). Set to `false` when you bring your own virtual network (BYO-VPC); ClickHouse then only reads it and joins its subnets | bool | `true` | no |
-| include_iam_write_permissions | (Optional) Whether to let ClickHouse create and delete the per-infra managed identities, custom role definitions and role assignments. Set to `false` when you bring your own IAM (BYO-IAM). See *Bring your own IAM (BYO-IAM)* below | bool | `true` | no |
+| include_iam_write_permissions | (Optional) Whether to let ClickHouse create and delete the per-infra managed identities and assign them a fixed set of roles, limited by an ABAC condition. See *Role assignments ClickHouse can make* below. Set to `false` when you bring your own IAM (BYO-IAM). See *Bring your own IAM (BYO-IAM)* below | bool | `true` | no |
 | include_tde_permissions | (Optional) Whether to let ClickHouse provision the shared resources for Transparent Data Encryption (TDE) in this subscription: one TDE delegate managed identity and one default Key Vault and RSA key (KEK) per infra. Grants no vault/key delete or purge and no cryptographic use of the keys — ClickHouse can never destroy or use your key material with this role. Set to `true` before enabling TDE for an infra | bool | `false` | no |
 
 ## Bring your own virtual network (BYO-VNet)
@@ -113,9 +113,48 @@ The AKS service CIDR (the in-cluster `ClusterIP` range, default `10.0.0.0/16`) *
 
 When you create the BYOC infra, give ClickHouse the virtual network resource ID and the subnet resource IDs (node, pod, and — if used — API-server and PrivateLink), your `outboundType`, and a non-overlapping service CIDR. ClickHouse observes the network at those IDs instead of creating one.
 
+## Role assignments ClickHouse can make
+
+With the default `include_iam_write_permissions = true`, ClickHouse creates a few managed identities for each infra and assigns them roles on the infra's resource groups, AKS cluster and key vaults. ClickHouse cannot create or change role definitions. The custom roles that ClickHouse assigns are created by this module:
+
+| Custom role | Permissions | Assigned by ClickHouse to |
+|-------------|-------------|---------------------------|
+| ClickHouse BYOC Storage Data | Read and write blobs in containers | The monitoring and ClickHouse pod identities, on the infra's storage resource group. With BYO-IAM, `per-infra-iam` assigns it |
+| ClickHouse BYOC Private Link Approver | Read Private Link Services and approve their private endpoint connections | The data-plane-mgmt identity, on the infra's default resource group. With BYO-IAM, `per-infra-iam` assigns it |
+| ClickHouse BYOC Storage Control | Manage storage accounts, without account keys, SAS or local users | Not assigned yet. A narrower replacement for Storage Account Contributor |
+| ClickHouse BYOC Storage Blob Access | Read, write and delete blobs | Not assigned yet. A narrower replacement for Storage Blob Data Contributor |
+
+The role assignment rights are in a separate role, `ClickHouse BYOC Role Assignments`. Its assignment to the ClickHouse service principal has an [ABAC condition](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview):
+
+- **Create:** only the 4 custom roles above and these built-in roles. Never to the ClickHouse service principal itself:
+  - Network Contributor
+  - Azure Kubernetes Service Cluster Admin Role
+  - Azure Kubernetes Service Cluster User Role
+  - Azure Kubernetes Service RBAC Cluster Admin
+  - Storage Account Contributor
+  - Storage Blob Data Contributor
+  - Managed Identity Contributor
+  - Key Vault Crypto User
+- **Delete:** any assignment except Owner, Contributor, User Access Administrator and Role Based Access Control Administrator. So ClickHouse can remove the assignments that it made when it tears an infra down, including those of infras created with earlier module versions.
+
+ClickHouse cannot assign Owner, Contributor, User Access Administrator or any other custom role, and it cannot give a role to its own service principal. A role assignment condition cannot limit the scope or, for identities that ClickHouse creates later, the principal. So we recommend a subscription that is used only for ClickHouse BYOC.
+
+## Upgrading from v3
+
+This version is a breaking change. Applying it:
+
+- removes `Microsoft.Authorization/roleDefinitions/write`, the unconditioned `Microsoft.Authorization/roleAssignments/write` and `/delete`, and `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action` from the `ClickHouse BYOC Provisioner` role. `roleDefinitions/delete` stays;
+- adds the 4 custom roles, and with `include_iam_write_permissions = true` the `ClickHouse BYOC Role Assignments` role and its conditioned assignment.
+
+The service principal and its Microsoft Graph permission do not change.
+
+Infras created with v3 or earlier keep working. They keep their per-infra role definitions (`<spoken_name>-monitoring`, `<spoken_name>-data-plane-mgmt-pls-reader`, `<spoken_name>-clickhouse-byoc`) and the user-assigned identity on their monitoring storage account. ClickHouse can still delete them when it tears the infra down. When needed, ClickHouse moves such an infra to the custom roles of this module, and then tells you which per-infra role definitions and role assignments you can delete.
+
+New infras need ClickHouse provisioning that supports these roles. Contact ClickHouse before you upgrade.
+
 ## Bring your own IAM (BYO-IAM)
 
-With the default `include_iam_write_permissions = true`, ClickHouse creates the managed identities, custom role definitions and role assignments of each BYOC infra. To manage them yourself:
+With the default `include_iam_write_permissions = true`, ClickHouse creates the managed identities and the role assignments of each BYOC infra. To manage them yourself:
 
 1. Set `include_iam_write_permissions = false` on this module.
 2. Apply the [`per-infra-iam`](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm/latest/submodules/per-infra-iam) module for each infra, before ClickHouse creates the infra. Set its `onboarding` input to the `byo_iam` output of this module.
@@ -124,9 +163,10 @@ With the default `include_iam_write_permissions = true`, ClickHouse creates the 
 With `include_iam_write_permissions = false`, the provisioner role does not get these actions:
 
 - `Microsoft.ManagedIdentity/userAssignedIdentities/write` and `/delete`
-- `Microsoft.Authorization/roleDefinitions/write` and `/delete`
-- `Microsoft.Authorization/roleAssignments/write` and `/delete`
+- `Microsoft.Authorization/roleDefinitions/delete`
 - `Microsoft.Resources/subscriptions/resourceGroups/write` and `/delete`. You create the resource groups of each infra with `per-infra-iam`.
+
+The `ClickHouse BYOC Role Assignments` role and its subscription-wide assignment are not created.
 
 ### Resource group scope
 
@@ -152,7 +192,6 @@ The ClickHouse BYOC Network User role exists only with `include_vpc_write_permis
 ClickHouse keeps these actions in both modes:
 
 - Read access to managed identities, role definitions and role assignments.
-- `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`.
 - Read, write and delete of federated identity credentials. Each credential binds one of your identities to a Kubernetes service account. The issuer of most credentials is the AKS cluster that ClickHouse creates, so you cannot create them in advance. ClickHouse also adds one credential for each ClickHouse instance.
 
 Some role assignments have a scope or a principal that ClickHouse creates during provisioning. For these, the module adds the `ClickHouse BYOC Role Assignment Delegate` role. The `per-infra-iam` module assigns it on the default resource group of each infra, with an [ABAC condition](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview). The condition lets ClickHouse create and delete a role assignment only if the role and the principal match one of these rows:
@@ -176,16 +215,22 @@ The Microsoft Graph permission `Application.ReadWrite.OwnedBy` stays in both mod
 | tenant_id | The Azure AD tenant ID |
 | subscription_id | The Azure subscription ID |
 | service_principal_client_id | The application (client) ID of the service principal |
-| byo_iam | BYO-IAM only. The service principal object ID, the role definition IDs and the ABAC condition. Set the `onboarding` input of each `per-infra-iam` module to this value. `null` when `include_iam_write_permissions = true` |
+| byo_iam | BYO-IAM only. The service principal object ID and the role definition IDs. Set the `onboarding` input of each `per-infra-iam` module to this value. `null` when `include_iam_write_permissions = true` |
 
 ## Resources
 
 | Name | Description |
 |------|------|
 | azuread_service_principal.this | Service principal for the ClickHouse BYOC application |
-| azurerm_role_definition.clickhouse_byoc_provisioner | Custom role for ClickHouse to provision Azure BYOC infrastructure resources |
+| azurerm_role_definition.clickhouse_byoc_provisioner | Custom role for ClickHouse to provision Azure BYOC infrastructure resources. Holds no permission to create role definitions or role assignments |
 | azurerm_role_assignment.this | Assigns 'ClickHouse BYOC Provisioner' role to the service principal on the subscription. With BYO-IAM the role has only the subscription-level actions |
 | azuread_app_role_assignment.graph_permissions["Application.ReadWrite.OwnedBy"] | Grants Application.ReadWrite.OwnedBy Microsoft Graph permission |
+| azurerm_role_definition.clickhouse_byoc_role_assignments | `include_iam_write_permissions = true` only. Custom role with `roleAssignments/write` and `roleAssignments/delete` |
+| azurerm_role_assignment.role_assignments | `include_iam_write_permissions = true` only. Assigns 'ClickHouse BYOC Role Assignments' to the service principal on the subscription, with an ABAC condition that limits which roles it can assign (see *Role assignments ClickHouse can make*) |
+| azurerm_role_definition.clickhouse_byoc_storage_data | Custom role for blob read and write, assigned to the per-infra monitoring and ClickHouse pod identities. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
+| azurerm_role_definition.clickhouse_byoc_private_link_approver | Custom role to read Private Link Services and approve their private endpoint connections, assigned to the per-infra data-plane-mgmt identity. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
+| azurerm_role_definition.clickhouse_byoc_storage_control | Custom role for storage account management without account keys, SAS or local users. Not assigned by ClickHouse yet |
+| azurerm_role_definition.clickhouse_byoc_storage_blob_access | Custom role for blob read, write and delete. Not assigned by ClickHouse yet |
 | azurerm_role_definition.clickhouse_byoc_role_assignment_delegate | BYO-IAM only. Custom role with the role assignment actions. Assigned by `per-infra-iam` |
 | azurerm_role_definition.clickhouse_byoc_resource_group_provisioner | BYO-IAM only. Custom role with the provisioner actions that work at resource group scope. Assigned by `per-infra-iam` on the infra resource groups |
 | azurerm_role_definition.clickhouse_byoc_network_user | BYO-IAM with `include_vpc_write_permissions = false` only. Custom role with read and join access to your virtual network. Assigned by `per-infra-iam` |

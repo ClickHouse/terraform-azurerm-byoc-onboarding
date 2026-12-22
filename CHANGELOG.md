@@ -11,12 +11,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Microsoft.Storage/storageAccounts/queueServices/read` in the
   `ClickHouse BYOC Provisioner` role.
+- Custom roles `ClickHouse BYOC Storage Data`, `ClickHouse BYOC Private Link
+  Approver`, `ClickHouse BYOC Storage Control` and `ClickHouse BYOC Storage Blob
+  Access`. ClickHouse assigns them to the identities it creates for each infra,
+  instead of creating its own role definitions.
+- With `include_iam_write_permissions = true`: the `ClickHouse BYOC Role
+  Assignments` role, assigned to the service principal on the subscription with
+  an ABAC condition. ClickHouse can create assignments of only a fixed set of
+  roles and never to itself, and cannot delete Owner, Contributor, User Access
+  Administrator or Role Based Access Control Administrator assignments.
+
+### Changed
+
+- `per-infra-iam` assigns `ClickHouse BYOC Storage Data` and `ClickHouse BYOC
+  Private Link Approver` from the root module, and no longer creates the
+  per-infra role definitions `<spoken_name>-monitoring`,
+  `<spoken_name>-clickhouse-byoc` and `<spoken_name>-data-plane-mgmt-pls-reader`.
+  The `byo_iam` output has 2 new attributes for these roles, which the
+  `onboarding` input of `per-infra-iam` requires.
 
 ### Removed
 
 - `Microsoft.Storage/storageAccounts/listkeys/action` from the
   `ClickHouse BYOC Provisioner` role. ClickHouse can no longer
   read the access keys of the storage accounts.
+- **Breaking:** `Microsoft.Authorization/roleDefinitions/write` and the
+  unconditioned `Microsoft.Authorization/roleAssignments/write` and
+  `Microsoft.Authorization/roleAssignments/delete` from the `ClickHouse BYOC
+  Provisioner` role. ClickHouse can no longer create or change role definitions.
+- **Breaking:** `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`
+  from the `ClickHouse BYOC Provisioner` and `ClickHouse BYOC Resource Group
+  Provisioner` roles. ClickHouse can no longer attach user-assigned identities
+  to resources. Infras created with earlier versions keep working; see
+  "Upgrading from v3" in the README.
 
 ## [3.0.1] - 2026-12-15
 

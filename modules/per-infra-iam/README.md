@@ -1,6 +1,6 @@
 # ClickHouse BYOC Azure Onboarding — Per-Infra IAM
 
-This Terraform module creates the IAM resources of one ClickHouse BYOC infrastructure (infra) in your Azure subscription. Use it for bring-your-own-IAM (BYO-IAM) onboarding. It creates the managed identities, the custom role definitions and the role assignments that ClickHouse otherwise creates when it provisions the infra.
+This Terraform module creates the IAM resources of one ClickHouse BYOC infrastructure (infra) in your Azure subscription. Use it for bring-your-own-IAM (BYO-IAM) onboarding. It creates the managed identities and the role assignments that ClickHouse otherwise creates when it provisions the infra. The custom roles that it assigns are created by the root onboarding module.
 
 Use this module together with the [root onboarding module](https://registry.terraform.io/modules/ClickHouse/byoc-onboarding/azurerm/latest), applied with `include_iam_write_permissions = false`. See [Bring your own IAM](https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding#bring-your-own-iam-byo-iam) in the root module README for the permissions that ClickHouse keeps.
 
@@ -67,9 +67,9 @@ The module creates the two resource groups of the infra, because the identities 
 | `<spoken_name>-data-plane-mgmt` | Storage Account Contributor | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-data-plane-mgmt` | Storage Blob Data Contributor | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-data-plane-mgmt` | Managed Identity Contributor | `clickhouse-cloud-<spoken_name>-default` |
-| `<spoken_name>-data-plane-mgmt` | `<spoken_name>-data-plane-mgmt-pls-reader` (custom) | `clickhouse-cloud-<spoken_name>-default` |
-| `<spoken_name>-clickhouse-byoc` | `<spoken_name>-clickhouse-byoc` (custom, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
-| `<spoken_name>-monitoring` | `<spoken_name>-monitoring` (custom, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
+| `<spoken_name>-data-plane-mgmt` | ClickHouse BYOC Private Link Approver (custom, from the root module) | `clickhouse-cloud-<spoken_name>-default` |
+| `<spoken_name>-clickhouse-byoc` | ClickHouse BYOC Storage Data (custom, from the root module, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
+| `<spoken_name>-monitoring` | ClickHouse BYOC Storage Data (custom, from the root module, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-tde-delegate` (only if `include_tde = true`) | None. ClickHouse assigns Key Vault Crypto User on the TDE vault | — |
 
 All identities are in the `clickhouse-cloud-<spoken_name>-default` resource group.
