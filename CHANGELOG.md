@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `per-infra-iam` creates the `<spoken_name>-argocd` managed identity, which
+  ClickHouse ArgoCD uses to deploy to the AKS cluster with short-lived Microsoft
+  Entra tokens. The new `argocd_identity_client_id` output has its client ID.
+  Apply this version before ClickHouse creates a new BYO-IAM infra.
+
+### Changed
+
+- The ABAC condition of the `ClickHouse BYOC Role Assignment Delegate` role
+  assignment in `per-infra-iam` also lets ClickHouse assign Azure Kubernetes
+  Service RBAC Cluster Admin to the `<spoken_name>-argocd` identity, in the default
+  resource group of the infra. On upgrade, AzureRM provider 5.x updates this
+  role assignment in place, and 3.x and 4.x replace it.
+
 ## [3.0.1] - 2026-12-15
 
 ### Fixed
