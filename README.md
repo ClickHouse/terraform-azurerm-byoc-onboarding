@@ -162,7 +162,7 @@ Some role assignments have a scope or a principal that ClickHouse creates during
 | Network Contributor | Any principal except the ClickHouse service principal. ClickHouse uses it for the AKS cluster service principal, which it creates | The infra's default resource group |
 | Azure Kubernetes Service Cluster Admin Role | The data-plane-mgmt identity | The AKS cluster |
 | Azure Kubernetes Service Cluster User Role | The data-plane-mgmt identity | The AKS cluster (only with autoscaling) |
-| Azure Kubernetes Service RBAC Cluster Admin | The data-plane-mgmt identity | The AKS cluster (only with autoscaling) |
+| Azure Kubernetes Service RBAC Cluster Admin | The data-plane-mgmt and ArgoCD identities | The AKS cluster (for data-plane-mgmt, only with autoscaling) |
 | Key Vault Crypto User | The TDE delegate, data-plane-mgmt and ClickHouse pod identities | The TDE and named-collections key vaults |
 
 ClickHouse cannot assign any other role, so it cannot grant Owner, Contributor, User Access Administrator or a custom role. ClickHouse also cannot give these roles to its own service principal, so it cannot get cryptographic use of your TDE key. A role assignment condition cannot limit the scope, so each row applies to the whole default resource group of the infra and the resources in it.

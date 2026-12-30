@@ -71,6 +71,7 @@ The module creates the two resource groups of the infra, because the identities 
 | `<spoken_name>-clickhouse-byoc` | `<spoken_name>-clickhouse-byoc` (custom, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-monitoring` | `<spoken_name>-monitoring` (custom, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-tde-delegate` (only if `include_tde = true`) | None. ClickHouse assigns Key Vault Crypto User on the TDE vault | — |
+| `<spoken_name>-argocd` | None. ClickHouse assigns Azure Kubernetes Service RBAC Cluster Admin on the AKS cluster | — |
 
 All identities are in the `clickhouse-cloud-<spoken_name>-default` resource group.
 
@@ -89,7 +90,18 @@ The module does not create these resources, because they depend on resources tha
 - The federated identity credentials on the identities. Their issuer is the OIDC issuer of the AKS cluster, or of the ClickHouse management cluster.
 - The Entra application and service principal of the AKS cluster, and its Network Contributor role assignment.
 - The Azure Kubernetes Service Cluster Admin Role assignment of `<spoken_name>-data-plane-mgmt` on the AKS cluster.
+- The Azure Kubernetes Service RBAC Cluster Admin role assignment of `<spoken_name>-argocd` on the AKS cluster.
 - The Key Vault Crypto User role assignments on the TDE and named-collections key vaults.
+
+## ArgoCD identity
+
+ClickHouse deploys the BYOC software to the AKS cluster with ArgoCD, which runs in the ClickHouse management cluster. ArgoCD signs in to the AKS cluster as the `<spoken_name>-argocd` identity with short-lived Microsoft Entra tokens, through 2 federated identity credentials that ClickHouse adds. You do not send any value of this identity to ClickHouse.
+
+The identity has no permissions until ClickHouse creates the AKS cluster and assigns it Azure Kubernetes Service RBAC Cluster Admin on that cluster. This role gives full access to the Kubernetes API of the cluster, and no access to other Azure resources.
+
+> **Important:** The identity must exist before ClickHouse creates the infra. If it does not, the infra does not become ready.
+
+If you applied an earlier version of this module, the next plan adds the identity and changes the ABAC condition of the ClickHouse BYOC Role Assignment Delegate role assignment. AzureRM provider 5.x updates the role assignment in place. AzureRM provider 3.x and 4.x replace it, and ClickHouse cannot create or delete role assignments in the infra's default resource group until the replacement is complete. No other role assignment changes.
 
 ## Inputs
 
@@ -109,6 +121,7 @@ The module does not create these resources, because they depend on resources tha
 | data_plane_management_identity_client_id | Client ID of the data-plane-mgmt identity. Send it to ClickHouse |
 | clickhouse_identity_client_id | Client ID of the identity of the ClickHouse pods |
 | monitoring_identity_client_id | Client ID of the monitoring identity |
+| argocd_identity_client_id | Client ID of the ArgoCD identity |
 | tde_delegate_identity_client_id | Client ID of the TDE delegate identity, or `null` when `include_tde` is `false` |
 | default_resource_group_name | Name of the default resource group of the infra |
 | storage_resource_group_name | Name of the storage resource group of the infra |

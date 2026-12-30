@@ -10,7 +10,7 @@
 #   creates (or the ClickHouse management cluster), and data-plane-management adds one per
 #   ClickHouse instance at runtime.
 # - The AKS cluster's Entra application/service principal and its Network Contributor assignment,
-#   the data-plane-mgmt Azure Kubernetes Service Cluster Admin Role assignment on the cluster, and
+#   the Azure Kubernetes Service role assignments of data-plane-mgmt and ArgoCD on the cluster, and
 #   the Key Vault Crypto User assignments on the TDE / named-collections vaults. ClickHouse makes
 #   these through the constrained role assignment delegate of the onboarding module, which this
 #   module assigns on the default resource group.
@@ -45,7 +45,7 @@ locals {
   # - Azure Kubernetes Service Cluster Admin Role: the data-plane-mgmt identity on the AKS cluster.
   # - Azure Kubernetes Service Cluster User Role and Azure Kubernetes Service RBAC Cluster Admin:
   #   the data-plane-mgmt identity on the AKS cluster, for the clickhouse-recommender when
-  #   autoscaling is enabled.
+  #   autoscaling is enabled. The ArgoCD identity also gets RBAC Cluster Admin on the AKS cluster.
   # - Key Vault Crypto User: the TDE delegate identity on the TDE vault, and the data-plane-mgmt
   #   and ClickHouse pod identities on the named-collections vault.
   # Built-in role IDs are the same in every tenant and subscription:
@@ -64,7 +64,8 @@ locals {
   # - Network Contributor, for any principal except the ClickHouse service principal itself. The
   #   principal is the AKS cluster service principal, which ClickHouse creates later, so it
   #   cannot be listed here.
-  # - The AKS Cluster Admin, Cluster User and RBAC Cluster Admin roles, for data-plane-mgmt only.
+  # - The AKS Cluster Admin and Cluster User roles, for data-plane-mgmt only.
+  # - The AKS RBAC Cluster Admin role, for data-plane-mgmt and ArgoCD only.
   # - Key Vault Crypto User, for the TDE delegate, data-plane-mgmt and ClickHouse pod identities
   #   only. So ClickHouse can never give its own identity cryptographic use of the TDE key.
   # Role assignment conditions cannot test the scope, so each pair applies anywhere in the
@@ -86,9 +87,15 @@ locals {
      )
      OR
      (
-      @ATTR[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.assignable_role_ids.aks_cluster_admin}, ${local.assignable_role_ids.aks_cluster_user}, ${local.assignable_role_ids.aks_rbac_cluster_admin}}
+      @ATTR[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.assignable_role_ids.aks_cluster_admin}, ${local.assignable_role_ids.aks_cluster_user}}
       AND
       @ATTR[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAnyValues:GuidEquals {${azurerm_user_assigned_identity.data_plane_mgmt.principal_id}}
+     )
+     OR
+     (
+      @ATTR[Microsoft.Authorization/roleAssignments:RoleDefinitionId] ForAnyOfAnyValues:GuidEquals {${local.assignable_role_ids.aks_rbac_cluster_admin}}
+      AND
+      @ATTR[Microsoft.Authorization/roleAssignments:PrincipalId] ForAnyOfAnyValues:GuidEquals {${azurerm_user_assigned_identity.data_plane_mgmt.principal_id}, ${azurerm_user_assigned_identity.argocd.principal_id}}
      )
      OR
      (
@@ -313,6 +320,20 @@ resource "azurerm_role_assignment" "monitoring" {
   role_definition_id = azurerm_role_definition.monitoring.role_definition_resource_id
   principal_id       = azurerm_user_assigned_identity.monitoring.principal_id
   principal_type     = "ServicePrincipal"
+}
+
+# ---------------------------------------------------------------------------------------------
+# ArgoCD: the identity the ArgoCD of the ClickHouse management cluster federates into to deploy
+# the BYOC software to the AKS cluster. It has no role until ClickHouse creates the cluster and
+# assigns it Azure Kubernetes Service RBAC Cluster Admin there. ClickHouse also adds its 2
+# federated identity credentials (argocd-application-controller and argocd-server).
+# ---------------------------------------------------------------------------------------------
+
+resource "azurerm_user_assigned_identity" "argocd" {
+  name                = "${var.spoken_name}-argocd"
+  resource_group_name = azurerm_resource_group.default.name
+  location            = var.region
+  tags                = local.tags
 }
 
 # ---------------------------------------------------------------------------------------------

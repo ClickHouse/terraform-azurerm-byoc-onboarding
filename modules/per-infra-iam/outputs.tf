@@ -13,6 +13,11 @@ output "monitoring_identity_client_id" {
   value       = azurerm_user_assigned_identity.monitoring.client_id
 }
 
+output "argocd_identity_client_id" {
+  description = "Client ID of the ArgoCD managed identity."
+  value       = azurerm_user_assigned_identity.argocd.client_id
+}
+
 output "tde_delegate_identity_client_id" {
   description = "Client ID of the BYOC+TDE delegate managed identity, or null when `include_tde` is false."
   value       = one(azurerm_user_assigned_identity.tde_delegate[*].client_id)
