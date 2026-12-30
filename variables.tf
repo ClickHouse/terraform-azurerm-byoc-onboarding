@@ -17,7 +17,7 @@ variable "include_vpc_write_permissions" {
 
 variable "include_iam_write_permissions" {
   type        = bool
-  description = "(Optional) Whether to let ClickHouse create and delete the per-infra managed identities, custom role definitions and role assignments in this subscription. Set to `false` when you bring your own IAM (BYO-IAM): you then pre-create them per infra with the `per-infra-iam` submodule, and ClickHouse only reads them, binds them to its workloads through federated identity credentials, and assigns a fixed set of built-in roles (Network Contributor, Azure Kubernetes Service Cluster Admin Role, Key Vault Crypto User) on resources that only exist once ClickHouse creates them. Defaults to true."
+  description = "(Optional) Whether to let ClickHouse create and delete the per-infra managed identities in this subscription and assign them a fixed set of roles, limited by an ABAC condition. ClickHouse cannot create role definitions: it assigns the custom roles that this module creates. Set to `false` when you bring your own IAM (BYO-IAM): you then pre-create them per infra with the `per-infra-iam` submodule, and ClickHouse only reads them, binds them to its workloads through federated identity credentials, and assigns a fixed set of built-in roles (Network Contributor, Azure Kubernetes Service Cluster Admin Role, Key Vault Crypto User) on resources that only exist once ClickHouse creates them. Defaults to true."
   default     = true
 }
 
