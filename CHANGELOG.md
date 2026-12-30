@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Provisioner` roles. ClickHouse can no longer attach user-assigned identities
   to resources. Infras created with earlier versions keep working; see
   "Upgrading from v3" in the README.
+- `Microsoft.Resources/subscriptions/resourceGroups/delete` from the
+  `ClickHouse BYOC Provisioner` role. ClickHouse leaves both resource groups of
+  an infra in your subscription when it deletes the infra; see "Deleting an
+  infra" in the README.
 
 ## [3.1.0] - 2026-12-24
 

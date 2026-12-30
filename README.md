@@ -145,12 +145,17 @@ This version is a breaking change. Applying it:
 
 - removes `Microsoft.Authorization/roleDefinitions/write`, the unconditioned `Microsoft.Authorization/roleAssignments/write` and `/delete`, and `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action` from the `ClickHouse BYOC Provisioner` role. `roleDefinitions/delete` stays;
 - adds the 4 custom roles, and with `include_iam_write_permissions = true` the `ClickHouse BYOC Role Assignments` role and its conditioned assignment.
+- removes `Microsoft.Resources/subscriptions/resourceGroups/delete` from the `ClickHouse BYOC Provisioner` role.
 
 The service principal and its Microsoft Graph permission do not change.
 
 Infras created with v3 or earlier keep working. They keep their per-infra role definitions (`<spoken_name>-monitoring`, `<spoken_name>-data-plane-mgmt-pls-reader`, `<spoken_name>-clickhouse-byoc`) and the user-assigned identity on their monitoring storage account. ClickHouse can still delete them when it tears the infra down. When needed, ClickHouse moves such an infra to the custom roles of this module, and then tells you which per-infra role definitions and role assignments you can delete.
 
 New infras need ClickHouse provisioning that supports these roles. Contact ClickHouse before you upgrade.
+
+## Deleting an infra
+
+ClickHouse cannot delete resource groups. When ClickHouse deletes an infra, it deletes the resources that it manages one by one, and leaves the `clickhouse-cloud-<spoken_name>-default` and `clickhouse-cloud-<spoken_name>-storage` resource groups in your subscription. The storage accounts in the storage resource group and the key vaults in the default resource group stay, so you keep your data and keys. Delete the 2 resource groups yourself when you no longer need them.
 
 ## Bring your own IAM (BYO-IAM)
 
@@ -164,7 +169,7 @@ With `include_iam_write_permissions = false`, the provisioner role does not get 
 
 - `Microsoft.ManagedIdentity/userAssignedIdentities/write` and `/delete`
 - `Microsoft.Authorization/roleDefinitions/delete`
-- `Microsoft.Resources/subscriptions/resourceGroups/write` and `/delete`. You create the resource groups of each infra with `per-infra-iam`.
+- `Microsoft.Resources/subscriptions/resourceGroups/write`. You create the resource groups of each infra with `per-infra-iam`.
 
 The `ClickHouse BYOC Role Assignments` role and its subscription-wide assignment are not created.
 
