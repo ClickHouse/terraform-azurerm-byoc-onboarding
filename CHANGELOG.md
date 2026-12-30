@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Microsoft.Storage/storageAccounts/queueServices/read` in the
+  `ClickHouse BYOC Provisioner` role.
+
+### Removed
+
+- `Microsoft.Storage/storageAccounts/listkeys/action` from the
+  `ClickHouse BYOC Provisioner` role. ClickHouse can no longer
+  read the access keys of the storage accounts.
+
 ## [3.1.0] - 2026-12-24
 
 ### Added
@@ -59,7 +70,6 @@ its provider requirements, and variable and output descriptions name the
 Versions up to v2.5.1 were released from
 [terraform-byoc-onboarding](https://github.com/ClickHouse/terraform-byoc-onboarding/releases).
 
-[Unreleased]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/compare/v3.1.0...HEAD
-[3.1.0]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/compare/v3.0.1...v3.1.0
+[Unreleased]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/compare/v3.0.1...HEAD
 [3.0.1]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/ClickHouse/terraform-azurerm-byoc-onboarding/releases/tag/v3.0.0
