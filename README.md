@@ -121,8 +121,8 @@ With the default `include_iam_write_permissions = true`, ClickHouse creates a fe
 |-------------|-------------|---------------------------|
 | ClickHouse BYOC Storage Data | Read and write blobs in containers | The monitoring and ClickHouse pod identities, on the infra's storage resource group. With BYO-IAM, `per-infra-iam` assigns it |
 | ClickHouse BYOC Private Link Approver | Read Private Link Services and approve their private endpoint connections | The data-plane-mgmt identity, on the infra's default resource group. With BYO-IAM, `per-infra-iam` assigns it |
-| ClickHouse BYOC Storage Control | Manage storage accounts, without account keys, SAS or local users | Not assigned yet. A narrower replacement for Storage Account Contributor |
-| ClickHouse BYOC Storage Blob Access | Read, write and delete blobs | Not assigned yet. A narrower replacement for Storage Blob Data Contributor |
+| ClickHouse BYOC Storage Control | Manage storage accounts, without account keys, SAS or local users | The data-plane-mgmt identity, on the infra's storage resource group. With BYO-IAM, `per-infra-iam` assigns it |
+| ClickHouse BYOC Storage Blob Access | Read, write and delete blobs | The data-plane-mgmt identity, on the infra's storage resource group. With BYO-IAM, `per-infra-iam` assigns it |
 
 The role assignment rights are in a separate role, `ClickHouse BYOC Role Assignments`. Its assignment to the ClickHouse service principal has an [ABAC condition](https://learn.microsoft.com/en-us/azure/role-based-access-control/delegate-role-assignments-overview):
 
@@ -234,8 +234,8 @@ The Microsoft Graph permission `Application.ReadWrite.OwnedBy` stays in both mod
 | azurerm_role_assignment.role_assignments | `include_iam_write_permissions = true` only. Assigns 'ClickHouse BYOC Role Assignments' to the service principal on the subscription, with an ABAC condition that limits which roles it can assign (see *Role assignments ClickHouse can make*) |
 | azurerm_role_definition.clickhouse_byoc_storage_data | Custom role for blob read and write, assigned to the per-infra monitoring and ClickHouse pod identities. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
 | azurerm_role_definition.clickhouse_byoc_private_link_approver | Custom role to read Private Link Services and approve their private endpoint connections, assigned to the per-infra data-plane-mgmt identity. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
-| azurerm_role_definition.clickhouse_byoc_storage_control | Custom role for storage account management without account keys, SAS or local users. Not assigned by ClickHouse yet |
-| azurerm_role_definition.clickhouse_byoc_storage_blob_access | Custom role for blob read, write and delete. Not assigned by ClickHouse yet |
+| azurerm_role_definition.clickhouse_byoc_storage_control | Custom role for storage account management without account keys, SAS or local users, assigned to the per-infra data-plane-mgmt identity. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
+| azurerm_role_definition.clickhouse_byoc_storage_blob_access | Custom role for blob read, write and delete, assigned to the per-infra data-plane-mgmt identity. ClickHouse assigns it, or `per-infra-iam` with BYO-IAM |
 | azurerm_role_definition.clickhouse_byoc_role_assignment_delegate | BYO-IAM only. Custom role with the role assignment actions. Assigned by `per-infra-iam` |
 | azurerm_role_definition.clickhouse_byoc_resource_group_provisioner | BYO-IAM only. Custom role with the provisioner actions that work at resource group scope. Assigned by `per-infra-iam` on the infra resource groups |
 | azurerm_role_definition.clickhouse_byoc_network_user | BYO-IAM with `include_vpc_write_permissions = false` only. Custom role with read and join access to your virtual network. Assigned by `per-infra-iam` |

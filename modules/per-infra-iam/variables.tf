@@ -22,6 +22,8 @@ variable "onboarding" {
     network_user_role_definition_id               = optional(string)
     storage_data_role_definition_id               = string
     private_link_approver_role_definition_id      = string
+    storage_control_role_definition_id            = string
+    storage_blob_access_role_definition_id        = string
   })
   nullable    = false
   description = "(Required) The `byo_iam` output of the root onboarding module, applied with `include_iam_write_permissions = false`. This module assigns the ClickHouse provisioner and role assignment delegate roles on the resource groups of this infra only."

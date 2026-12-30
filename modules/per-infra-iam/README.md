@@ -64,8 +64,8 @@ The module creates the two resource groups of the infra, because the identities 
 
 | Identity | Role | Scope |
 |----------|------|-------|
-| `<spoken_name>-data-plane-mgmt` | Storage Account Contributor | `clickhouse-cloud-<spoken_name>-storage` |
-| `<spoken_name>-data-plane-mgmt` | Storage Blob Data Contributor | `clickhouse-cloud-<spoken_name>-storage` |
+| `<spoken_name>-data-plane-mgmt` | ClickHouse BYOC Storage Control (custom, from the root module, storage accounts without account keys or SAS) | `clickhouse-cloud-<spoken_name>-storage` |
+| `<spoken_name>-data-plane-mgmt` | ClickHouse BYOC Storage Blob Access (custom, from the root module, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
 | `<spoken_name>-data-plane-mgmt` | Managed Identity Contributor | `clickhouse-cloud-<spoken_name>-default` |
 | `<spoken_name>-data-plane-mgmt` | ClickHouse BYOC Private Link Approver (custom, from the root module) | `clickhouse-cloud-<spoken_name>-default` |
 | `<spoken_name>-clickhouse-byoc` | ClickHouse BYOC Storage Data (custom, from the root module, blob data access) | `clickhouse-cloud-<spoken_name>-storage` |
