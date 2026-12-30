@@ -19,7 +19,6 @@ locals {
   resource_group_actions = [
     "Microsoft.Resources/subscriptions/resourceGroups/read",
     "Microsoft.Resources/subscriptions/resourceGroups/write",
-    "Microsoft.Resources/subscriptions/resourceGroups/delete",
   ]
 
   # BYOC+TDE control-plane actions: create and read the infra's default Key Vault (RBAC mode)
