@@ -29,6 +29,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<spoken_name>-clickhouse-byoc` and `<spoken_name>-data-plane-mgmt-pls-reader`.
   The `byo_iam` output has 2 new attributes for these roles, which the
   `onboarding` input of `per-infra-iam` requires.
+- `per-infra-iam` assigns `ClickHouse BYOC Storage Control` and `ClickHouse
+  BYOC Storage Blob Access` to the `<spoken_name>-data-plane-mgmt` identity on
+  the storage resource group, in place of Storage Account Contributor and
+  Storage Blob Data Contributor. The identity can no longer read the storage
+  account keys or create SAS tokens. The `byo_iam` output has 2 new attributes
+  for these roles, which the `onboarding` input of `per-infra-iam` requires.
+  Apply the root module and `per-infra-iam` at the same version.
 
 ### Removed
 

@@ -18,8 +18,8 @@ locals {
     "0ab0b1a8-8aac-4efd-b8c2-3ee1fb270be8", # Azure Kubernetes Service Cluster Admin Role: data-plane-mgmt identity, on the infra's AKS cluster
     "4abbcc35-e782-43d8-92c5-2d3f1bd2253f", # Azure Kubernetes Service Cluster User Role: data-plane-mgmt identity, on the infra's AKS cluster (autoscaling)
     "b1ff04bb-8a4e-4dc4-8eb5-8693973ce19b", # Azure Kubernetes Service RBAC Cluster Admin: data-plane-mgmt (autoscaling) and ArgoCD identities, on the infra's AKS cluster
-    "17d1049b-9a84-46fb-8f53-869881c3d3ab", # Storage Account Contributor: data-plane-mgmt identity, on the infra's storage resource group
-    "ba92f5b4-2d11-453d-a403-e96b0029c9fe", # Storage Blob Data Contributor: data-plane-mgmt identity, on the infra's storage resource group
+    "17d1049b-9a84-46fb-8f53-869881c3d3ab", # Storage Account Contributor: data-plane-mgmt identity of infras without the onboarding roles, on the infra's storage resource group
+    "ba92f5b4-2d11-453d-a403-e96b0029c9fe", # Storage Blob Data Contributor: data-plane-mgmt identity of infras without the onboarding roles, on the infra's storage resource group
     "e40ec5ca-96e0-45a2-b4ff-59039f2c2b59", # Managed Identity Contributor: data-plane-mgmt identity, on the infra's default resource group
     "12338af0-0e69-4776-bea7-57ae8d297424", # Key Vault Crypto User: TDE delegate, data-plane-mgmt and ClickHouse pod identities, on the infra's key vaults
   ]
@@ -181,7 +181,7 @@ resource "azurerm_role_definition" "clickhouse_byoc_storage_control" {
 resource "azurerm_role_definition" "clickhouse_byoc_storage_blob_access" {
   name        = "ClickHouse BYOC Storage Blob Access (${var.environment})"
   scope       = local.subscription_scope
-  description = "Read, write and delete blobs. Assigned by ClickHouse to its own per-infra data-plane-mgmt identity, with a condition on ClickHouse containers."
+  description = "Read, write and delete blobs. Assigned by ClickHouse to its own per-infra data-plane-mgmt identity."
 
   permissions {
     actions = []

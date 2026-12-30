@@ -195,18 +195,18 @@ resource "azurerm_user_assigned_identity" "data_plane_mgmt" {
   tags                = local.tags
 }
 
-resource "azurerm_role_assignment" "data_plane_mgmt_storage" {
-  scope                = azurerm_resource_group.storage.id
-  role_definition_name = "Storage Account Contributor"
-  principal_id         = azurerm_user_assigned_identity.data_plane_mgmt.principal_id
-  principal_type       = "ServicePrincipal"
+resource "azurerm_role_assignment" "data_plane_mgmt_storage_control" {
+  scope              = azurerm_resource_group.storage.id
+  role_definition_id = var.onboarding.storage_control_role_definition_id
+  principal_id       = azurerm_user_assigned_identity.data_plane_mgmt.principal_id
+  principal_type     = "ServicePrincipal"
 }
 
-resource "azurerm_role_assignment" "data_plane_mgmt_storage_blob_data" {
-  scope                = azurerm_resource_group.storage.id
-  role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = azurerm_user_assigned_identity.data_plane_mgmt.principal_id
-  principal_type       = "ServicePrincipal"
+resource "azurerm_role_assignment" "data_plane_mgmt_storage_blob_access" {
+  scope              = azurerm_resource_group.storage.id
+  role_definition_id = var.onboarding.storage_blob_access_role_definition_id
+  principal_id       = azurerm_user_assigned_identity.data_plane_mgmt.principal_id
+  principal_type     = "ServicePrincipal"
 }
 
 # Lets data-plane-mgmt add and remove the per-instance federated identity credentials on the
